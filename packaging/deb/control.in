@@ -1,0 +1,27 @@
+Package: beacondeck
+Version: @VERSION@
+Section: misc
+Priority: optional
+Architecture: all
+Maintainer: BeaconDeck contributors <purplepalmdash@users.noreply.github.com>
+Installed-Size: @INSTALLED_SIZE@
+Depends: python3 (>= 3.7)
+Suggests: systemd
+Homepage: https://github.com/purplepalmdash/beacondeck
+Description: Linux ARGB lighting daemon and web console for Lecoo 斗战者 锋7000
+ BeaconDeck (锋火台) controls the STC ARGB lighting MCU (I2C 0x43,
+ 128 LEDs) found on the Lecoo / Lenovo 斗战者 锋7000 desktop
+ (LecooH810 / Maxsun H810M platform) from Linux.
+ .
+ It runs a small Python daemon that renders 9 lighting effects at 20 fps
+ and pushes 389-byte SetEffect frames over I2C, plus a browser console
+ and JSON API listening on TCP port 26666 (default http://localhost:26666/).
+ .
+ Features: master on/off with last-effect memory, colour picker, static,
+ breath, colour cycle, rainbow, wave, comet, starry sky and smart (CPU)
+ effects, plus brightness / speed / direction / density / wave length /
+ tail length controls and state persistence across reboots.
+ .
+ The package is pure Python (Architecture: all) and has no compiled
+ dependencies, so the same .deb works on Debian and Ubuntu releases that
+ ship Python 3.7 or newer (Ubuntu 20.04+, Debian 10+).

@@ -120,6 +120,15 @@ RESULT: 39 passed, 0 failed
 | ![移动端](images/ui-09-mobile.png) | 390px 移动端布局：单列 + 导航换行 |
 | ![参考](images/reference-maxsun-sync.jpg) | 需求参考：MAXSUN Sync 官方宣传页界面 |
 
+### 现场演示视频（2026-12-24 录屏）
+
+![演示 GIF（15s 节选：彩虹 → 关灯 → 单色换色 → 呼吸 → 循环）](media/demo.gif)
+
+- `docs/media/demo.gif` — 15 秒节选（800×432，12 fps，约 1.0 MB），适合嵌入文档/README 直接播放；
+- `docs/media/demo.mp4` — 65 秒完整录屏（H.264，1280×692，25 fps，约 1.0 MB）；
+- `docs/media/demo-poster.jpg` — 封面帧；
+- **脱敏处理**：原始录屏包含浏览器标签栏与地址栏（有内网地址），交付前已裁掉顶部 83px 浏览器 UI 并重新编码；原始文件不入库（`.gitignore` 忽略 `lights-*.mp4`）。
+
 ## 8. 持久化 / 重启恢复 / 性能
 
 **持久化 + 进程重启（手工验证）：**

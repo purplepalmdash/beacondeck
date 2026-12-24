@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Determine version
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        run: python3 argbd/tests/test_effects.py
+
+      - name: "Build .deb (Architecture: all)"
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash packaging/build-deb.sh
+
+      - name: Build portable tarball
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash packaging/build-portable.sh
+
+      - name: Generate checksums
+        working-directory: dist
+        run: |
+          sha256sum beacondeck_*_all.deb beacondeck-*-linux-any.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Inspect artifacts
+        run: |
+          dpkg-deb --info dist/beacondeck_*_all.deb | head -30
+          tar tzf dist/beacondeck-*-linux-any.tar.gz | head -20
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: dist/*
+          if-no-files-found: error
+
+  github-release:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+
+      - name: Generate release notes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 scripts/release_notes.py "$VERSION" --tag "$TAG" \
+            --github-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" > release-body.md
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "v${VERSION} · 锋火台 BeaconDeck" --notes-file release-body.md
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "v${VERSION} · 锋火台 BeaconDeck" \
+              --notes-file release-body.md \
+              --latest
+          fi
+
+  sync-gitee:
+    needs: [build, github-release]
+    if: needs.github-release.result == 'success' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: dist
+
+      - name: Sync artifacts and release page to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_OWNER: dash1218
+          GITEE_USER: dash1218
+          GITEE_REPO: beacondeck
+          VERSION: ${{ needs.build.outputs.version }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 scripts/sync_gitee_release.py \
+            --version "$VERSION" --tag "$TAG" \
+            --github-url "https://github.com/purplepalmdash/beacondeck/releases/tag/$TAG" \
+            --files "dist/beacondeck_${VERSION}_all.deb" \
+                    "dist/beacondeck-${VERSION}-linux-any.tar.gz" \
+                    "dist/SHA256SUMS.txt" \
+            --push-tag

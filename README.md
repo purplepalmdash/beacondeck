@@ -7,7 +7,10 @@
 
 ![斗战者锋7000 机箱 RGB 灯效（公开宣传图，仅作机型灯效示意）](docs/images/case-feng7000-rgb.jpg)
 
-![网页控制台界面](docs/images/ui-02-static.png)
+![网页控制台现场演示：彩虹 → 单色换色 → 呼吸（GIF，15s；已裁掉浏览器地址栏）](docs/media/demo.gif)
+
+> 上方 GIF 为网页控制台真实操作录屏（15s 节选）；[完整 MP4 演示（约 65s，1.0 MB）](docs/media/demo.mp4) ·
+> 更多截图：[单色](docs/images/ui-02-static.png) · [彩虹](docs/images/ui-03-rainbow.png) · [流星](docs/images/ui-04-comet.png) · [星夜](docs/images/ui-06-starrysky.png) · [移动端](docs/images/ui-09-mobile.png)
 
 ## 背景
 
@@ -18,7 +21,7 @@
 在 Linux 上做出与 Windows 软件对等的灯控体验：
 
 - 开机默认关灯，网页里随时 **开 / 关、调色、切换灯效**，状态重启可恢复；
-- 提供完整的设计 / 实现 / 技术 / 测试文档，以及可复用的 JSON API；
+- 提供完整的设计 / 实现 / 技术 / 测试 / 发布文档，以及可复用的 JSON API；
 - 不依赖 Windows、不依赖第三方 Python 包（仅标准库）。
 
 ## 技术思路：从 Windows 方案反推 Linux 实现
@@ -49,23 +52,54 @@
 - **API**：`GET/POST /api/state`、`GET /api/effects`、`GET /api/frame`、`GET /api/health`；
 - **持久化**：`state.json` 自动保存、重启恢复（空状态默认关灯）。
 
-更多界面：[单色](docs/images/ui-02-static.png) · [彩虹](docs/images/ui-03-rainbow.png) · [流星](docs/images/ui-04-comet.png) · [星夜](docs/images/ui-06-starrysky.png) · [移动端](docs/images/ui-09-mobile.png)
+## 安装
 
-## 部署（Linux 主机，需 root 访问 `/dev/i2c-2`）
+发布包由 **GitHub Actions** 构建并发布到 GitHub Releases，同时自动同步到 Gitee Releases（镜像）。
+下载地址：[GitHub Releases](https://github.com/purplepalmdash/beacondeck/releases) · [Gitee Releases](https://gitee.com/dash1218/beacondeck/releases)
+
+### 方式一：Debian / Ubuntu —— 通用 `.deb`（推荐）
+
+适用于 Ubuntu 24.04 及大多数 deb 系发行版（**Ubuntu 20.04+、Debian 10+**，即 `python3 ≥ 3.7`）：
 
 ```bash
-# 1) 代码放到 /opt/stc-argb
-sudo mkdir -p /opt/stc-argb && sudo cp -r argbd/* /opt/stc-argb/
-# 2) 配置
-sudo mkdir -p /etc/stc-argb
-sudo cp argbd/config.example.json /etc/stc-argb/config.json
-# 3) systemd
-sudo cp argbd/stc-argb-daemon.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now stc-argb-daemon.service
-# 4) 浏览器打开 http://<主机IP>:26666/
+# 下载 beacondeck_<版本>_all.deb 后：
+sudo apt install ./beacondeck_<版本>_all.deb
 ```
 
-API 速览（示例 IP 为占位）：
+- `Architecture: all`、纯 Python + 静态网页、无 glibc / 编译产物依赖 → **同一个 deb 兼容尽量多的 deb 系系统**；
+- 安装后自动启用并启动 `stc-argb-daemon.service`（监听 `:26666`），浏览器打开 `http://<主机IP>:26666/`；
+- 卸载：`sudo apt remove beacondeck`；连同配置/状态清空：`sudo apt purge beacondeck`；
+- 需要 root 访问 `/dev/i2c-2`（服务以 root 运行）；Ubuntu 18.04（Python 3.6）不支持。
+
+### 方式二：其他 Linux —— 通用便携（二进制）包
+
+适用于 **Arch Linux / NixOS / Rocky Linux / 其它非 deb 发行版**（需要 `python3 ≥ 3.7`；systemd 可选）：
+
+```bash
+tar xzf beacondeck-<版本>-linux-any.tar.gz
+cd beacondeck-<版本>
+sudo ./install.sh          # 有 systemd 自动注册并启动服务；--no-start 可只安装不启动
+```
+
+- 无 systemd 或只读根文件系统（如 NixOS）可以不跑 `install.sh`，直接手动启动：
+  ```bash
+  sudo python3 <解压目录>/opt/stc-argb/argbd.py \
+       --config <解压目录>/config.example.json --state-file /var/lib/beacondeck-state.json
+  ```
+- 卸载：`sudo ./uninstall.sh`（加 `--purge` 同时清除 `/etc/stc-argb` 与 `/var/lib/stc-argb`）。
+
+### 方式三：从源码运行 / 开发
+
+```bash
+git clone https://github.com/purplepalmdash/beacondeck.git
+cd beacondeck
+sudo python3 argbd/argbd.py --config argbd/config.example.json --state-file /tmp/beacondeck-state.json
+# 浏览器打开 http://127.0.0.1:26666/
+bash packaging/build-deb.sh          # 本地构建 dist/beacondeck_<ver>_all.deb
+bash packaging/build-portable.sh     # 本地构建 dist/beacondeck-<ver>-linux-any.tar.gz
+```
+
+### API 速览（示例 IP 为占位）
 
 ```bash
 HOST=192.168.1.10
@@ -80,21 +114,25 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"power":false}' \
 ## 目录结构
 
 ```
-argbd/                 守护进程 + 网页 + 测试
-  argbd.py             HTTP :26666 + 状态 + 引擎线程
-  hw.py                STC MCU I²C 访问（SetEffect 389B）
-  effects.py           灯效目录 / 校验 / 渲染器
-  web/                 index.html · style.css · app.js
-  tests/               test_effects.py · test_api.py · test_ui.py
+argbd/                  守护进程 + 网页 + 测试
+  argbd.py              HTTP :26666 + 状态 + 引擎线程
+  hw.py                 STC MCU I²C 访问（SetEffect 389B）
+  effects.py            灯效目录 / 校验 / 渲染器
+  web/                  index.html · style.css · app.js
+  tests/                test_effects.py · test_api.py · test_ui.py
   config.example.json · stc-argb-daemon.service
+packaging/
+  build-deb.sh          构建通用 deb（Architecture: all）
+  build-portable.sh     构建 linux-any 便携包（含 install.sh/uninstall.sh）
+  deb/ · portable/      control / maintainer scripts / 安装卸载脚本
+scripts/                release_notes.py · sync_gitee_release.py（Gitee Release 同步）
+.github/workflows/      release.yml（tag 触发：构建 → GitHub Release → 同步 Gitee）
 docs/
-  01-design.md         设计文档（需求来源、架构、灯效、UI）
-  02-implementation.md 实现文档（模块、算法、并发、部署）
-  03-technical.md      技术文档（协议、API、配置、运维、排障）
-  04-test.md           测试文档（18+39+34 用例、实测数据、截图）
-  images/              界面截图、MAXSUN Sync 参考图、锋7000 机箱灯效图
-STC-ARGB-notes.md      硬件协议调研与 HAL 反汇编笔记
-stc-argb.c             命令行原型源码
+  01-design.md … 04-test.md   设计 / 实现 / 技术 / 测试文档
+  05-release.md               发布与打包文档（deb / 便携包 / CI / Gitee 同步）
+  images/ · media/            界面截图、机箱灯效图、演示 GIF/MP4
+STC-ARGB-notes.md       硬件协议调研与 HAL 反汇编笔记
+stc-argb.c              命令行原型源码
 ```
 
 ## 测试
@@ -105,7 +143,7 @@ python3 argbd/tests/test_api.py http://<主机IP>:26666   # 39 passed（会真�
 python3 argbd/tests/test_ui.py  http://<主机IP>:26666 docs/images   # 34 passed + 截图
 ```
 
-实测：20 fps 目标下稳态 **19.9 fps**，单帧 **43.8 ms**。
+实测：20 fps 目标下稳态 **19.9 fps**，单帧 **43.8 ms**。发布包构建与兼容性测试见 [docs/05-release.md](docs/05-release.md)。
 
 ## 已知限制
 
@@ -115,7 +153,8 @@ python3 argbd/tests/test_ui.py  http://<主机IP>:26666 docs/images   # 34 passe
 
 ## 文档与参考
 
-- 文档索引：[docs/01-design.md](docs/01-design.md) · [docs/02-implementation.md](docs/02-implementation.md) · [docs/03-technical.md](docs/03-technical.md) · [docs/04-test.md](docs/04-test.md)
+- 文档索引：[设计](docs/01-design.md) · [实现](docs/02-implementation.md) · [技术](docs/03-technical.md) · [测试](docs/04-test.md) · [发布](docs/05-release.md)
+- 演示视频：[`docs/media/demo.mp4`](docs/media/demo.mp4)（65s）· GIF：[`docs/media/demo.gif`](docs/media/demo.gif)（15s）
 - 机箱灯效参考图：斗战者锋7000 官方宣传图（上方头图）与 [灯效细节图](docs/images/case-feng7000-rgb-detail.png)（公开宣传/评测页，版权归原作者，仅作机型灯效示意与需求参考）。
 - Windows 界面参考：[MAXSUN Sync 官方宣传图](docs/images/reference-maxsun-sync.jpg)。
 

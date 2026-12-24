@@ -185,7 +185,8 @@ flowchart LR
 - **参数随灯效显隐**：面板由 `effects[].controls` 驱动；`density`/`tail_length` 文案随灯效变化（如流星的“流星数量 / 尾巴长度”）；流星数量显示为 `1–8 颗`；
 - **交互**：点灯效即生效；颜色/滑块 110ms 节流自动提交；总开关按「关 → 记忆 last_effect；开 → 恢复」；「应用」再做一次全量提交并 toast 提示；滑块拖动/输入框聚焦时暂停轮询回填，避免抖动；
 - **可达性**：语义化按钮、`role=switch`、`aria-checked/current/pressed`、可见 focus 环、`prefers-reduced-motion` 降级；
-- **无外部字体/库/CDN**，断网内网可用。
+- **无外部字体/库/CDN**，断网内网可用；
+- **演示素材**：现场操作录屏 `docs/media/demo.gif`（15s 节选）与 `docs/media/demo.mp4`（65s 完整版，已裁掉浏览器地址栏）。
 
 ## 9. 性能与约束
 

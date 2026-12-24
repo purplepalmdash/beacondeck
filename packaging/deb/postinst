@@ -1,0 +1,22 @@
+#!/bin/sh
+# BeaconDeck post-install script (dpkg)
+set -e
+
+install -d -m 0755 /var/lib/stc-argb
+
+if [ ! -f /etc/stc-argb/config.json ]; then
+    install -d -m 0755 /etc/stc-argb
+    if [ -f /opt/stc-argb/config.example.json ]; then
+        install -m 0644 /opt/stc-argb/config.example.json /etc/stc-argb/config.json
+    fi
+fi
+
+if [ "$1" = "configure" ]; then
+    if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+        systemctl daemon-reload >/dev/null 2>&1 || true
+        systemctl enable stc-argb-daemon.service >/dev/null 2>&1 || true
+        systemctl restart stc-argb-daemon.service >/dev/null 2>&1 || true
+    fi
+fi
+
+exit 0

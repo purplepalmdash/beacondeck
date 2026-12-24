@@ -5,3 +5,8 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+# build output
+dist/
+
+# raw screen recording (contains browser UI / private address bar) - never commit
+lights-*.mp4
