@@ -65,8 +65,8 @@ sudo ./install.sh
 
 ## 链接
 
-- GitHub Release（附件下载）：{gh}
-- Gitee Release（仅版本说明页，不提供附件）：{gt}
+- GitHub Release（主仓库）：{gh}
+- Gitee Release（镜像）：{gt}
 """.format(v=version, gh=github_url, gt=gitee_url)
 
 
