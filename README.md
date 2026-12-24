@@ -54,8 +54,8 @@
 
 ## 安装
 
-发布包由 **GitHub Actions** 构建并发布到 **GitHub Releases**；**Gitee Releases 仅作版本说明页（不含附件）**，deb / 便携包 / SHA256SUMS 请前往 GitHub Releases 下载。
-下载地址：[GitHub Releases](https://github.com/purplepalmdash/beacondeck/releases) · [Gitee Releases（说明页）](https://gitee.com/dash1218/beacondeck/releases)
+发布包由 **GitHub Actions** 构建并发布到 **GitHub Releases**，并自动同步附件与说明页到 **Gitee Releases（镜像）**；若 Gitee 同步失败，Gitee 页面会提示前往 GitHub Releases 下载。
+下载地址：[GitHub Releases](https://github.com/purplepalmdash/beacondeck/releases) · [Gitee Releases（镜像）](https://gitee.com/dash1218/beacondeck/releases)
 
 ### 方式一：Debian / Ubuntu —— 通用 `.deb`（推荐）
 
@@ -125,8 +125,8 @@ packaging/
   build-deb.sh          构建通用 deb（Architecture: all）
   build-portable.sh     构建 linux-any 便携包（含 install.sh/uninstall.sh）
   deb/ · portable/      control / maintainer scripts / 安装卸载脚本
-scripts/                release_notes.py · sync_gitee_release.py（Gitee 说明页）
-.github/workflows/      release.yml（tag 触发：构建 → GitHub Release → Gitee 说明页）
+scripts/                release_notes.py · sync_gitee_release.py（Gitee 附件/说明页同步）
+.github/workflows/      release.yml（tag 触发：构建 → GitHub Release → 同步 Gitee）
 docs/
   01-design.md … 04-test.md   设计 / 实现 / 技术 / 测试文档
   05-release.md               发布与打包文档（deb / 便携包 / CI / Gitee 同步）
