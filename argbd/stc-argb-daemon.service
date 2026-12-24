@@ -1,0 +1,20 @@
+[Unit]
+Description=BeaconDeck (STC ARGB) web control daemon (HTTP port 26666)
+Documentation=file:/opt/stc-argb/README.md
+After=systemd-udevd.service local-fs.target
+Wants=systemd-udevd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -u /opt/stc-argb/argbd.py --config /etc/stc-argb/config.json
+Restart=always
+RestartSec=2
+StateDirectory=stc-argb
+StateDirectoryMode=0755
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
