@@ -2,6 +2,8 @@
 
 > **Lecoo 联想 斗战者 锋7000**（LecooH810 / 铭瑄商科 H810M 平台）主板 ARGB 灯效的 Linux 灯控台
 > 网页常驻控制 + 后台守护进程，经 I²C 驱动主板 STC 单片机（128 颗 LED）
+>
+> 仓库：[GitHub](https://github.com/purplepalmdash/beacondeck) · [Gitee（镜像）](https://gitee.com/dash1218/beacondeck)
 
 ![斗战者锋7000 机箱 RGB 灯效（公开宣传图，仅作机型灯效示意）](docs/images/case-feng7000-rgb.jpg)
 
