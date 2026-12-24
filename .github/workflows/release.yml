@@ -85,7 +85,7 @@ jobs:
               --latest
           fi
 
-  sync-gitee:
+  gitee-release-note:
     needs: [build, github-release]
     if: needs.github-release.result == 'success' && needs.build.result == 'success'
     runs-on: ubuntu-24.04
@@ -94,12 +94,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: release-assets
-          path: dist
-
-      - name: Sync artifacts and release page to Gitee
+      - name: Update Gitee release note (attachment sync is skipped by design)
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_OWNER: dash1218
@@ -108,10 +103,11 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
           TAG: ${{ github.ref_name }}
         run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::warning::GITEE_TOKEN secret is not configured; skip Gitee release page update. Downloads stay on GitHub Releases: https://github.com/purplepalmdash/beacondeck/releases/tag/$TAG"
+            exit 0
+          fi
           python3 scripts/sync_gitee_release.py \
             --version "$VERSION" --tag "$TAG" \
             --github-url "https://github.com/purplepalmdash/beacondeck/releases/tag/$TAG" \
-            --files "dist/beacondeck_${VERSION}_all.deb" \
-                    "dist/beacondeck-${VERSION}-linux-any.tar.gz" \
-                    "dist/SHA256SUMS.txt" \
-            --push-tag
+            --note-only --push-tag

@@ -15,7 +15,7 @@
 | `beacondeck-<版本>-linux-any.tar.gz` | **其它 Linux**（Arch / NixOS / Rocky Linux / 等） | 通用便携（二进制）包：解压即用的运行目录 + `install.sh` / `uninstall.sh`（systemd 可选） |
 | `SHA256SUMS.txt` | 全部用户 | 附件校验和 |
 
-两类包由 **GitHub Actions** 在 tag 推送时构建；**不使用 Gitee 的构建能力**。GitHub Release 创建后，同一工作流会把附件同步到 Gitee 同版本 Release；若同步失败，Gitee Release 页面会自动写入提示，引导用户前往 GitHub 下载。
+两类包由 **GitHub Actions** 在 tag 推送时构建；**不使用 Gitee 的构建能力**。**附件只发布在 GitHub Releases**；Gitee 同版本 Release 仅作为说明页存在，由工作流通过 Gitee API（需要仓库 Secret `GITEE_TOKEN`）创建/更新，正文首段注明「本页不提供附件，请前往 GitHub Release 下载」。若未配置 `GITEE_TOKEN`，该步骤输出 warning 并跳过（不使工作流失败），Gitee 页面需手动补建或在配置 token 后重跑。
 
 ## 2. 产物命名与版本
 
@@ -136,29 +136,33 @@ job github-release (needs: build)
   → gh release create/edit + upload dist/*（beacondeck_*_all.deb、*-linux-any.tar.gz、SHA256SUMS.txt）
         │
         ▼
-job sync-gitee (needs: build, github-release; 仅当前两者成功)
-  checkout(fetch-depth: 0) + download artifact
-  → python3 scripts/sync_gitee_release.py --push-tag --files ...
+job gitee-release-note (needs: build, github-release; 仅当前两者成功)
+  checkout(fetch-depth: 0)
+  → 若 GITEE_TOKEN 已配置：python3 scripts/sync_gitee_release.py --note-only --push-tag
+  → 未配置：::warning:: 跳过，不失败
+  （只创建/更新 Gitee Release 说明页，不上传任何附件）
 ```
 
 说明：
-- 仅使用 GitHub Actions 构建；Gitee 只作为 Release/附件镜像。
-- 需要的 GitHub 仓库 Secret：`GITEE_TOKEN`（Gitee 私人令牌，具备仓库/Release 写权限）。
-- 工作流只在 tag 触发；重跑失败任务可在 Actions 页面点击 “Re-run failed jobs”。
+- 仅使用 GitHub Actions 构建并托管附件；Gitee **只建同版本 Release 说明页**，不放附件。
+- 可选 GitHub 仓库 Secret：`GITEE_TOKEN`（Gitee 私人令牌，具备仓库/Release 写权限）。未配置时该 job 只打 warning 并跳过，整个工作流仍为成功。
+- 工作流只在 tag 触发；重跑可在 Actions 页面操作。
 
-## 6. Gitee 同步逻辑与兜底（`scripts/sync_gitee_release.py`）
+## 6. Gitee 说明页逻辑（`scripts/sync_gitee_release.py --note-only`）
 
-1. `--push-tag`：用 `GITEE_TOKEN` 通过 HTTPS 将当前 tag 推到 `gitee.com:dash1218/beacondeck`（日志中 token 打码）。
+按最新要求：**不再向 Gitee 同步附件**；Gitee 只保留同版本 Release 说明页，页面直接注明去 GitHub 取包。
+
+1. `--push-tag`：用 `GITEE_TOKEN` 通过 HTTPS 把当前 tag 推到 `gitee.com:dash1218/beacondeck`（日志中 token 打码，best-effort）。
 2. 查询该 tag 是否已有 Gitee Release：无则 `POST /repos/{owner}/{repo}/releases` 创建；有则 `PATCH` 更新标题/正文。
-3. 若 release 已存在同名附件则先 `DELETE` 再逐个 `POST .../attach_files`（multipart 上传）。
-4. **成功**：Release 正文为标准安装说明（`scripts/release_notes.py` 生成）。
-5. **失败（任一附件上传失败/超时等）**：仍保留 Gitee Release 页面，但正文最前面追加醒目提示：
-   > ⚠️ **Gitee 附件同步失败/不完整**：<原因>
-   > 请前往 GitHub Release 下载本版本的全部附件：<GitHub Release URL>
-   然后脚本以退出码 3 结束，便于在 Actions 中看到该 job 失败。
-6. **`GITEE_TOKEN` 未配置**：脚本以退出码 1 结束并输出明确报错（`Add a Gitee personal access token as the repository secret GITEE_TOKEN...`）；在用户补配 Secret 并重跑该 job 前，Gitee 不会出现本版本 Release。
+3. 正文首段为固定提示：
+   > 📦 **本页仅提供版本说明，不提供安装包附件。**
+   > 请前往 GitHub Release 下载本版本的全部安装包（`.deb` / 便携包 / `SHA256SUMS.txt`）：<GitHub Release URL>
+   后面附标准版本说明（`scripts/release_notes.py`）。
+4. 不调用附件上传 API；`--files` 上传路径仍保留在脚本中作为备选（`--note-only` 不启用）。
+5. 若 **未配置 `GITEE_TOKEN`**：工作流对应步骤输出 warning 并跳过（退出 0），不会使整个 Release 工作流失败；此时 Gitee 上没有自动生成的说明页。
+6. 若 token 有效但创建/更新 Release 失败（如权限不足）：脚本报错并以退出码 2 结束，日志中 token 已打码。
 
-> Gitee 对 Release 附件的限制：单文件 ≤ 100 MB、单仓库总计 ≤ 1 GiB。本项目全部附件约 6 MB（deb + tarball + checksums），远低于限制，可正常同步。
+> Gitee 限制回顾：附件单文件 ≤ 100 MB、单仓库总计 ≤ 1 GiB；本项目产物约 6 MB。既然已决定不在 Gitee 放附件，这些限制不再影响发布。
 
 ## 7. 本地验证记录（2026-12-24）
 
@@ -186,9 +190,12 @@ job sync-gitee (needs: build, github-release; 仅当前两者成功)
 - 对 `argbd/*.py` 用 `ast.parse(feature_version=(3,7/3,8/3,9))` 做语法兼容性检查通过（支持 Python ≥ 3.7）；
 - 原始录屏中的私网地址已通过裁剪浏览器 UI 去除，原始 `lights-*.mp4` 被 `.gitignore` 排除，不进入仓库。
 
-**未验证（需真机或真实 Release 运行）：**
-- 真实 Ubuntu 24.04 桌面（含 systemd）上 `apt install` 后服务的自动 enable/启动 —— 依赖 postinst 的 systemd 分支（`/run/systemd/system`），将在首次 GitHub Release 与真机安装时确认；
-- GitHub Actions 实际运行与 Gitee 附件同步（受 `GITEE_TOKEN` 是否配置影响；见 §6）。
+**GitHub Actions 实际运行（2026-12-24）：**
+- Release 工作流 run `51484495394`（tag `v1.0.0`）：`build` 成功（单元测试 18/18、deb 与便携包构建、SHA256SUMS）；`github-release` 成功（Release `v1.0.0 · 锋火台 BeaconDeck` 含 3 个附件）；首版 `sync-gitee`（附件同步）因 GitHub 仓库未配置 `GITEE_TOKEN` 而失败，随后按用户要求把工作流改为 **Gitee 说明页（不上传附件）** 的 `gitee-release-note`，未配置 token 时仅 warning 跳过。
+
+**未验证（需真机或后续操作）：**
+- 真实 Ubuntu 24.04 桌面（含 systemd）上 `apt install` 后服务的自动 enable/启动 —— 依赖 postinst 的 systemd 分支（`/run/systemd/system`），将在真机安装时确认；
+- Gitee 说明页的实际创建 —— 需要配置 `GITEE_TOKEN`（或手动在 Gitee 网页创建同版本发行版，正文可按 §6 的提示文案填写）。
 
 ## 8. 发布新版本 checklist
 
@@ -197,12 +204,12 @@ job sync-gitee (needs: build, github-release; 仅当前两者成功)
    `git push github main && git push gitee main`
 3. 创建并推送 tag：`git tag -a v1.0.1 -m "v1.0.1" && git push github v1.0.1 && git push gitee v1.0.1`
 4. GitHub Actions `Release` 工作流自动运行：构建 → GitHub Release → Gitee 同步；
-5. 若 `sync-gitee` 失败：确认仓库 Secret `GITEE_TOKEN` 已配置且有效，在 Actions 里 Re-run failed jobs；或根据 Gitee Release 页面的提示让用户去 GitHub 下载。
+5. Gitee 说明页：若配置了仓库 Secret `GITEE_TOKEN`，`gitee-release-note` 自动创建/更新说明页（不含附件）；未配置则跳过，可在 Gitee 网页手动创建同版本发行版并注明“请前往 GitHub Release 下载”。
 6. 检查两个 Release 页面附件与 `SHA256SUMS.txt` 一致。
 
 ## 9. 常见问题
 
-- **Gitee 没出现 Release**：首次未配置 `GITEE_TOKEN`；在 GitHub repo → Settings → Secrets and variables → Actions 添加同名 Secret 后重跑 `sync-gitee`。
+- **Gitee 没出现 Release 说明页**：未配置 `GITEE_TOKEN`；在 GitHub repo → Settings → Secrets and variables → Actions 添加同名 Secret 后重跑工作流，或在 Gitee 网页手动创建 v1.0.0 发行版并填写去 GitHub 下载的提示。
 - **`apt install` 报缺 python3 / 版本太老**：Ubuntu 18.04 为 Python 3.6，不在支持范围；请升级系统或使用源码/便携包并安装 Python ≥ 3.7。
 - **deb 安装后容器里没有 systemd 服务**：容器中 `/run/systemd/system` 不存在，postinst 跳过 systemctl；直接 `python3 /opt/stc-argb/argbd.py --config /etc/stc-argb/config.json` 运行即可。
 - **Gitee 附件上传超限/失败**：当前产物远小于 100 MB 限制；若未来文档/素材变大导致超限，脚本会自动把 Gitee Release 正文改为“请前往 GitHub 下载”。

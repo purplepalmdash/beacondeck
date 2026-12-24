@@ -143,8 +143,10 @@ def main(argv=None) -> int:
     ap.add_argument("--version", required=True)
     ap.add_argument("--tag")
     ap.add_argument("--github-url")
-    ap.add_argument("--files", nargs="+", required=True)
+    ap.add_argument("--files", nargs="*", default=[])
     ap.add_argument("--push-tag", action="store_true")
+    ap.add_argument("--note-only", action="store_true",
+                    help="only create/update the release page with a note pointing to GitHub (no attachments)")
     args = ap.parse_args(argv)
 
     token = os.environ.get("GITEE_TOKEN", "").strip()
@@ -161,15 +163,21 @@ def main(argv=None) -> int:
             "and re-run the workflow.")
         return 1
 
-    for path in args.files:
-        if not os.path.isfile(path):
-            log("ERROR: missing release file: %s" % path)
-            return 1
+    if not args.note_only:
+        for path in args.files:
+            if not os.path.isfile(path):
+                log("ERROR: missing release file: %s" % path)
+                return 1
 
     if args.push_tag:
         push_tag(tag, owner, repo, user, token)  # best effort; release API may create the tag
 
     body = release_notes.render(args.version, tag=tag, github_url=github_url)
+    if args.note_only:
+        body = ("> 📦 **本页仅提供版本说明，不提供安装包附件。**\n"
+                ">\n"
+                "> 请前往 GitHub Release 下载本版本的全部安装包（`.deb` / 便携包 / `SHA256SUMS.txt`）：%s\n\n"
+                % github_url) + body
     title = "v%s · 锋火台 BeaconDeck" % args.version
 
     rel = find_release(owner, repo, tag, token)
@@ -191,6 +199,10 @@ def main(argv=None) -> int:
         rel = resp
         rid = rel.get("id")
         log("created Gitee release id=%s (%s)" % (rid, rel.get("html_url", "")))
+
+    if args.note_only:
+        log("Gitee release note page synced (no attachments): %s" % rel.get("html_url", ""))
+        return 0
 
     # refresh release details (assets) before uploading
     detail = get_release(owner, repo, rid, token) or rel
