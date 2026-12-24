@@ -191,11 +191,15 @@ job gitee-release-note (needs: build, github-release; 仅当前两者成功)
 - 原始录屏中的私网地址已通过裁剪浏览器 UI 去除，原始 `lights-*.mp4` 被 `.gitignore` 排除，不进入仓库。
 
 **GitHub Actions 实际运行（2026-12-24）：**
-- Release 工作流 run `51484495394`（tag `v1.0.0`）：`build` 成功（单元测试 18/18、deb 与便携包构建、SHA256SUMS）；`github-release` 成功（Release `v1.0.0 · 锋火台 BeaconDeck` 含 3 个附件）；首版 `sync-gitee`（附件同步）因 GitHub 仓库未配置 `GITEE_TOKEN` 而失败，随后按用户要求把工作流改为 **Gitee 说明页（不上传附件）** 的 `gitee-release-note`，未配置 token 时仅 warning 跳过。
+- 首版 run `51484495394`（tag `v1.0.0`）：`build` 成功（单元测试 18/18、deb 与便携包构建、SHA256SUMS），`github-release` 成功（Release `v1.0.0 · 锋火台 BeaconDeck` 含 3 个附件）；`sync-gitee`（附件同步）因当时 GitHub 仓库未配置 `GITEE_TOKEN` 而失败，随后按用户要求改为 **Gitee 仅说明页（不上传附件）** 方案。
+- 用户配置 Repository secret `GITEE_TOKEN` 后，最终 run `51487849315`（tag `v1.0.0` @ `312416c`）：`build` / `github-release` / `gitee-release-note` **全部成功**：
+  - GitHub Release：`https://github.com/purplepalmdash/beacondeck/releases/tag/v1.0.0`（`beacondeck_1.0.0_all.deb` ≈ 3.17 MB、`beacondeck-1.0.0-linux-any.tar.gz` ≈ 3.24 MB、`SHA256SUMS.txt`）；
+  - Gitee Release（id `1504210`）：`https://gitee.com/dash1218/beacondeck/releases/tag/v1.0.0`，附件数为 0，正文首段为“本页仅提供版本说明，不提供安装包附件，请前往 GitHub Release 下载……”。
+- 未配置 `GITEE_TOKEN` 时工作流只打 warning 并跳过 Gitee 步骤，不会让整个发布失败（已在 run `51486054741` 验证）。
 
-**未验证（需真机或后续操作）：**
-- 真实 Ubuntu 24.04 桌面（含 systemd）上 `apt install` 后服务的自动 enable/启动 —— 依赖 postinst 的 systemd 分支（`/run/systemd/system`），将在真机安装时确认；
-- Gitee 说明页的实际创建 —— 需要配置 `GITEE_TOKEN`（或手动在 Gitee 网页创建同版本发行版，正文可按 §6 的提示文案填写）。
+**未验证（需真机）：**
+- 真实 Ubuntu 24.04 桌面（含 systemd）上 `apt install` 后服务的自动 enable/启动 —— 依赖 postinst 的 systemd 分支（`/run/systemd/system`），容器中无 systemd 已跳过该分支，将在真机安装时确认；
+- 物理机安装 deb 后实际控灯的回归（协议与帧已在开发阶段实测，打包只改分发方式）。
 
 ## 8. 发布新版本 checklist
 
