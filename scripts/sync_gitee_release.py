@@ -184,7 +184,8 @@ def main(argv=None) -> int:
     if rel:
         rid = rel.get("id")
         code, resp = api("PATCH", "/repos/%s/%s/releases/%s" % (owner, repo, rid),
-                         form={"name": title, "body": body, "prerelease": "false"}, token=token)
+                         form={"tag_name": tag, "name": title, "body": body,
+                               "prerelease": "false"}, token=token)
         if code not in (200, 201):
             log("ERROR: update Gitee release failed: %s %s" % (code, sanitize(str(resp)[:400], token)))
             return 2
